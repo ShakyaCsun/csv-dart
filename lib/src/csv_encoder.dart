@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'quote_mode.dart';
+
 import 'csv_row.dart';
+import 'quote_mode.dart';
 
 /// A converter that converts a [List<List<dynamic>>] into a CSV string.
 class CsvEncoder extends Converter<List<List<dynamic>>, String> {
@@ -23,7 +24,8 @@ class CsvEncoder extends Converter<List<List<dynamic>>, String> {
   final bool addBom;
 
   /// The function that can be used to transform each field before encoding.
-  final dynamic Function(dynamic field, int index, String? header)? fieldTransform;
+  final dynamic Function(dynamic field, int index, String? header)?
+  fieldTransform;
 
   /// Creates a [CsvEncoder].
   ///
@@ -138,7 +140,8 @@ class _CsvEncoderSink implements ChunkedConversionSink<List<List<dynamic>>> {
   final String _escapeCharacter;
   final QuoteMode _quoteMode;
   final bool _addBom;
-  final dynamic Function(dynamic field, int index, String? header)? _fieldTransform;
+  final dynamic Function(dynamic field, int index, String? header)?
+  _fieldTransform;
   bool _isFirstChunk = true;
 
   _CsvEncoderSink(

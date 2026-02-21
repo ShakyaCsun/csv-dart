@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'csv_encoder.dart';
+
 import 'csv_decoder.dart';
-import 'quote_mode.dart';
+import 'csv_encoder.dart';
 import 'csv_row.dart';
+import 'quote_mode.dart';
 
 /// A [Codec] for CSV data.
 class CsvCodec extends Codec<List<List<dynamic>>, String> {
@@ -33,27 +34,29 @@ class CsvCodec extends Codec<List<List<dynamic>>, String> {
     bool autoDetect = true,
     bool skipEmptyLines = true,
     bool parseHeaders = false,
-    dynamic Function(dynamic field, int index, String? header)? encoderTransform,
-    dynamic Function(dynamic field, int index, String? header)? decoderTransform,
+    dynamic Function(dynamic field, int index, String? header)?
+    encoderTransform,
+    dynamic Function(dynamic field, int index, String? header)?
+    decoderTransform,
     bool dynamicTyping = false,
-  })  : _encoder = CsvEncoder(
-          fieldDelimiter: fieldDelimiter,
-          lineDelimiter: lineDelimiter,
-          quoteCharacter: quoteCharacter,
-          escapeCharacter: escapeCharacter,
-          quoteMode: quoteMode,
-          addBom: addBom,
-          fieldTransform: encoderTransform,
-        ),
-        _decoder = CsvDecoder(
-          fieldDelimiter: autoDetect ? null : fieldDelimiter,
-          quoteCharacter: quoteCharacter,
-          escapeCharacter: escapeCharacter,
-          skipEmptyLines: skipEmptyLines,
-          parseHeaders: parseHeaders,
-          fieldTransform: decoderTransform,
-          dynamicTyping: dynamicTyping,
-        );
+  }) : _encoder = CsvEncoder(
+         fieldDelimiter: fieldDelimiter,
+         lineDelimiter: lineDelimiter,
+         quoteCharacter: quoteCharacter,
+         escapeCharacter: escapeCharacter,
+         quoteMode: quoteMode,
+         addBom: addBom,
+         fieldTransform: encoderTransform,
+       ),
+       _decoder = CsvDecoder(
+         fieldDelimiter: autoDetect ? null : fieldDelimiter,
+         quoteCharacter: quoteCharacter,
+         escapeCharacter: escapeCharacter,
+         skipEmptyLines: skipEmptyLines,
+         parseHeaders: parseHeaders,
+         fieldTransform: decoderTransform,
+         dynamicTyping: dynamicTyping,
+       );
 
   /// Creates a [CsvCodec] configured for Excel.
   ///

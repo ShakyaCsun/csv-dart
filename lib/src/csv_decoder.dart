@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'csv_row.dart';
 
 /// A converter that converts a CSV string into a [List<List<dynamic>>].

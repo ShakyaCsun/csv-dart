@@ -198,7 +198,9 @@ void main() {
   group('Chunked Conversion', () {
     test('Chunked decoding: split row', () async {
       final input = Stream.fromIterable(['A,B,C\nd', ',e,f']);
-      final result = await input.transform(CsvCodec(fieldDelimiter: ',').decoder).toList();
+      final result = await input
+          .transform(CsvCodec(fieldDelimiter: ',').decoder)
+          .toList();
       expect(
         result,
         equals([
@@ -214,7 +216,9 @@ void main() {
 
     test('Chunked decoding: split quoted field', () async {
       final input = Stream.fromIterable(['A,"B\n', 'B",C']);
-      final result = await input.transform(CsvCodec(fieldDelimiter: ',').decoder).toList();
+      final result = await input
+          .transform(CsvCodec(fieldDelimiter: ',').decoder)
+          .toList();
       expect(
         result,
         equals([

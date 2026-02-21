@@ -1,10 +1,10 @@
-
 import 'dart:convert';
+
 import 'package:csv/csv.dart';
 
 void main() {
   final stopwatch = Stopwatch();
-  
+
   // 1. Generate a large CSV
   final rowCount = 10000;
   final buffer = StringBuffer();
@@ -43,11 +43,11 @@ void _runDecoder(String input) {
 }
 
 void _runDecoderSplit(String input, int chunkSize) {
-  final outSink = ChunkedConversionSink<List<List<dynamic>>>.withCallback((
-    x,
-  ) {});
+  final outSink = ChunkedConversionSink<List<List<dynamic>>>.withCallback(
+    (x) {},
+  );
   final inputSink = CsvDecoder().startChunkedConversion(outSink);
-  
+
   for (int i = 0; i < input.length; i += chunkSize) {
     final end = (i + chunkSize < input.length) ? i + chunkSize : input.length;
     inputSink.add(input.substring(i, end));
