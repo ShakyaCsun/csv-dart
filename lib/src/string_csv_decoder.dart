@@ -1,7 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
-/// A converter that converts a CSV string into a [List<List<String>>].
-class StringCsvDecoder extends Converter<String, List<List<String>>> {
+/// A stream transformer and batch converter that decodes CSV strings
+/// into rows of `List<String>`.
+///
+/// When used as a [StreamTransformer] (e.g., with `Stream.transform()`),
+/// each stream event is a single row (`List<String>`).
+///
+/// The [convert] method accepts a full CSV string and returns all rows
+/// as a `List<List<String>>`.
+class StringCsvDecoder extends StreamTransformerBase<String, List<String>> {
   /// The separator between fields. If null, it will be auto-detected.
   final String? fieldDelimiter;
 
@@ -38,26 +46,30 @@ class StringCsvDecoder extends Converter<String, List<List<String>>> {
          'escapeCharacter must be a single character',
        );
 
-  @override
+  /// Converts a CSV [input] string into a list of rows.
+  ///
+  /// Each row is a `List<String>`.
   List<List<String>> convert(String input) {
     if (input.isEmpty) return [];
 
     final output = <List<String>>[];
-    final outSink = ChunkedConversionSink<List<List<String>>>.withCallback((
-      result,
-    ) {
-      for (var chunk in result) {
-        output.addAll(chunk);
-      }
-    });
-    final sink = startChunkedConversion(outSink);
+    final outSink = _CollectorSink<List<String>>(output);
+    final sink = _createSink(outSink);
     sink.add(input);
     sink.close();
     return output;
   }
 
-  @override
-  StringConversionSink startChunkedConversion(Sink<List<List<String>>> sink) {
+  /// Creates a chunked conversion sink that writes decoded rows
+  /// into [sink].
+  ///
+  /// Each row added to [sink] is a single `List<String>`.
+  /// This is used internally by [bind] for stream transformation.
+  StringConversionSink startChunkedConversion(Sink<List<String>> sink) {
+    return _createSink(sink);
+  }
+
+  StringConversionSink _createSink(Sink<List<String>> sink) {
     return _CsvDecoderSink(
       sink,
       fieldDelimiter,
@@ -67,10 +79,56 @@ class StringCsvDecoder extends Converter<String, List<List<String>>> {
       fieldTransform,
     );
   }
+
+  @override
+  Stream<List<String>> bind(Stream<String> stream) {
+    return Stream<List<String>>.eventTransformed(
+      stream,
+      (EventSink<List<String>> sink) => _DecoderEventSink(this, sink),
+    );
+  }
+}
+
+/// An [EventSink] adapter that bridges [StringCsvDecoder]'s chunked conversion
+/// to the stream event model, emitting individual rows.
+class _DecoderEventSink implements EventSink<String> {
+  final EventSink<List<String>> _eventSink;
+  final StringConversionSink _chunkedSink;
+
+  _DecoderEventSink(StringCsvDecoder decoder, EventSink<List<String>> sink)
+    : _eventSink = sink,
+      _chunkedSink = decoder.startChunkedConversion(sink);
+
+  @override
+  void add(String event) {
+    _chunkedSink.add(event);
+  }
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) {
+    _eventSink.addError(error, stackTrace);
+  }
+
+  @override
+  void close() {
+    _chunkedSink.close();
+  }
+}
+
+/// A simple sink that collects items into a list.
+class _CollectorSink<T> implements Sink<T> {
+  final List<T> _target;
+  _CollectorSink(this._target);
+
+  @override
+  void add(T data) => _target.add(data);
+
+  @override
+  void close() {}
 }
 
 class _CsvDecoderSink extends StringConversionSink {
-  final Sink<List<List<String>>> _outSink;
+  final Sink<List<String>> _outSink;
   final String? _presetDelimiter;
   final String _quoteCharacter;
   final String? _escapeCharacter;
@@ -236,7 +294,6 @@ class _CsvDecoderSink extends StringConversionSink {
 
     if (end <= start) return;
 
-    final results = <List<String>>[];
     final actualEscapeChar = _escapeCharacter ?? _quoteCharacter;
     final delim = _delimiter!;
 
@@ -345,7 +402,7 @@ class _CsvDecoderSink extends StringConversionSink {
           _currentRow.add(_transform(_buffer.toString()));
           _fieldIndex++;
           _buffer.clear();
-          _finalizeRow(results);
+          _finalizeRow();
           if (i + 1 < end &&
               charCode == crCode &&
               chunk.codeUnitAt(i + 1) == nlCode) {
@@ -360,10 +417,6 @@ class _CsvDecoderSink extends StringConversionSink {
     // Capture any remaining text in the chunk.
     if (anchor < end) {
       _buffer.write(chunk.substring(anchor, end));
-    }
-
-    if (results.isNotEmpty) {
-      _outSink.add(results);
     }
 
     if (isLast) close();
@@ -401,10 +454,12 @@ class _CsvDecoderSink extends StringConversionSink {
     return offset;
   }
 
-  /// Finalizes the current row, adds it to [results], and clears `_currentRow`.
-  void _finalizeRow(List<List<String>> results) {
+  /// Finalizes the current row, emits it to the output sink, and resets state.
+  /// Handles header parsing and [CsvRow] conversion if enabled.
+  void _finalizeRow() {
     if (!_skipEmptyLines || _currentRow.any((e) => e != '')) {
-      results.add(_currentRow);
+      final rowToAdd = _currentRow;
+      _outSink.add(rowToAdd);
     }
     _currentRow = [];
     _fieldIndex = 0;
@@ -434,17 +489,11 @@ class _CsvDecoderSink extends StringConversionSink {
       return;
     }
 
-    if (!_isFirstChunk || _buffer.isNotEmpty || _currentRow.isNotEmpty) {
-      if (_currentRow.isNotEmpty || _buffer.isNotEmpty) {
-        _currentRow.add(_transform(_buffer.toString()));
-        _fieldIndex++;
-        final results = <List<String>>[];
-        _finalizeRow(results);
-        if (results.isNotEmpty) {
-          _outSink.add(results);
-        }
-        _buffer.clear();
-      }
+    if (_currentRow.isNotEmpty || _buffer.isNotEmpty) {
+      _currentRow.add(_transform(_buffer.toString()));
+      _fieldIndex++;
+      _finalizeRow();
+      _buffer.clear();
     }
     _outSink.close();
   }
