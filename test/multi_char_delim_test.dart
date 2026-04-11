@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:csv/csv.dart';
 import 'package:test/test.dart';
 
@@ -17,13 +15,7 @@ void main() {
 
     test('Split multi-char delimiter', () {
       final output = <List<dynamic>>[];
-      final outSink = ChunkedConversionSink<List<List<dynamic>>>.withCallback((
-        accumulated,
-      ) {
-        for (final rows in accumulated) {
-          output.addAll(rows);
-        }
-      });
+      final outSink = _CollectorSink(output);
 
       // Delimiter is '::'
       final decoderSink = CsvDecoder(
@@ -45,13 +37,7 @@ void main() {
 
     test('Split multi-char delimiter after quote', () {
       final output = <List<dynamic>>[];
-      final outSink = ChunkedConversionSink<List<List<dynamic>>>.withCallback((
-        accumulated,
-      ) {
-        for (final rows in accumulated) {
-          output.addAll(rows);
-        }
-      });
+      final outSink = _CollectorSink(output);
 
       // Delimiter is '::'
       final decoderSink = CsvDecoder(
@@ -72,4 +58,15 @@ void main() {
       );
     });
   });
+}
+
+class _CollectorSink implements Sink<List<dynamic>> {
+  final List<List<dynamic>> _target;
+  _CollectorSink(this._target);
+
+  @override
+  void add(List<dynamic> data) => _target.add(data);
+
+  @override
+  void close() {}
 }
